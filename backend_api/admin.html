@@ -3,41 +3,191 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Panel de Cocina - UMG</title>
+    <title>Panel de Vendedores - Cafetería UMG</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <style>
-        body { background-color: #212529; color: white; }
-        .card-pedido { background-color: #2c3034; border-left: 8px solid; }
-        .estado-encola { border-left-color: #dc3545; } /* Rojo */
-        .estado-preparando { border-left-color: #ffc107; } /* Amarillo */
-        .estado-listo { border-left-color: #198754; } /* Verde */
+        :root {
+            --umg-navy: #0F294A;
+            --umg-gold: #F59E0B;
+            --bg-dark: #111827;
+            --card-dark: #1F2937;
+        }
+        body {
+            background-color: var(--bg-dark);
+            color: #F9FAFB;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            user-select: none;
+        }
+        .topbar {
+            background-color: var(--umg-navy);
+            border-bottom: 3px solid var(--umg-gold);
+            padding: 14px 24px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+        }
+        .reloj {
+            font-size: 1.5rem;
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+            color: var(--umg-gold);
+        }
+        .btn-filtro {
+            padding: 10px 18px;
+            font-size: 1rem;
+            font-weight: 700;
+            border-radius: 12px;
+            border: 2px solid transparent;
+            transition: transform 0.1s;
+        }
+        .btn-filtro:active { transform: scale(0.96); }
+        .btn-filtro.activo {
+            background-color: var(--umg-gold);
+            color: #111827;
+        }
+        .card-pedido {
+            background-color: var(--card-dark);
+            border-radius: 16px;
+            border: 1px solid #374151;
+            border-top: 8px solid #EF4444;
+            transition: transform 0.15s ease;
+        }
+        .estado-encola { border-top-color: #EF4444; }
+        .estado-preparando { border-top-color: #F59E0B; }
+        .estado-listo { border-top-color: #10B981; }
+
+        .orden-num {
+            font-size: 2rem;
+            font-weight: 900;
+            color: var(--umg-gold);
+            line-height: 1;
+        }
+        .badge-pago {
+            font-size: 0.95rem;
+            padding: 8px 12px;
+            border-radius: 10px;
+            font-weight: 800;
+        }
+        .pago-efectivo { background-color: #065F46; color: #A7F3D0; border: 1px solid #10B981; }
+        .pago-tarjeta { background-color: #1E3A8A; color: #BFDBFE; border: 1px solid #3B82F6; }
+
+        .lista-items {
+            background-color: #111827;
+            border-radius: 12px;
+            padding: 12px 16px;
+            margin: 12px 0;
+            list-style: none;
+        }
+        .lista-items li {
+            font-size: 1.25rem;
+            padding: 6px 0;
+            border-bottom: 1px dashed #374151;
+        }
+        .lista-items li:last-child { border-bottom: none; }
+        .cant-pill {
+            display: inline-block;
+            background-color: var(--umg-gold);
+            color: #111827;
+            font-weight: 900;
+            padding: 2px 10px;
+            border-radius: 8px;
+            margin-right: 8px;
+        }
+        .btn-accion-grande {
+            padding: 14px 16px;
+            font-size: 1.15rem;
+            font-weight: 800;
+            border-radius: 12px;
+        }
     </style>
 </head>
 <body>
 
-    <div class="container mt-4">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h2 class="text-warning fw-bold m-0">👨‍🍳 Pedidos Activos en Cocina</h2>
-            <span id="indicador" class="badge bg-secondary">Conectando…</span>
+    <div class="topbar d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div class="d-flex align-items-center gap-3">
+            <h2 class="fw-bold m-0 text-white">👨‍🍳 Cafetería UMG</h2>
+            <span id="contador-cola" class="badge bg-warning text-dark fs-6 px-3 py-2 rounded-pill">
+                0 pendientes
+            </span>
+            <span id="indicador" class="badge bg-secondary fs-6 px-3 py-2 rounded-pill">
+                Conectando…
+            </span>
         </div>
 
-        <div id="contenedor-pedidos" class="row g-3">
-            <div class="col-12 text-center text-muted mt-5">
-                <div class="spinner-border text-light mb-2"></div>
-                <p>Buscando pedidos en el servidor...</p>
+        <div class="d-flex align-items-center gap-2">
+            <button class="btn btn-dark btn-filtro activo" onclick="cambiarFiltro('TODOS', this)">
+                Todos
+            </button>
+            <button class="btn btn-dark btn-filtro" onclick="cambiarFiltro('Efectivo', this)">
+                💵 Efectivo
+            </button>
+            <button class="btn btn-dark btn-filtro" onclick="cambiarFiltro('Tarjeta', this)">
+                💳 Tarjeta
+            </button>
+        </div>
+
+        <div class="d-flex align-items-center gap-3">
+            <button id="btn-sonido" class="btn btn-outline-warning fw-bold px-3 py-2 rounded-3" onclick="toggleSonido()">
+                🔔 Sonido: ON
+            </button>
+            <div id="reloj" class="reloj">00:00:00</div>
+        </div>
+    </div>
+
+    <div class="container-fluid px-4 mt-4 pb-5">
+        <div id="contenedor-pedidos" class="row g-4">
+            <div class="col-12 text-center text-secondary mt-5">
+                <div class="spinner-border text-warning mb-3" style="width: 3rem; height: 3rem;"></div>
+                <h4>Cargando órdenes del día...</h4>
             </div>
         </div>
     </div>
 
     <script>
-        // Abierto desde http://<IP>:8000/admin  -> usa el mismo servidor (sin IP fija).
-        // Abierto como archivo (file://)        -> usa la IP de abajo.
         const API_URL = location.protocol.startsWith("http")
             ? location.origin
             : "http://192.168.100.182:8000";
         const WS_URL = API_URL.replace(/^http/, "ws");
 
-        // El nombre y las notas los escribe el alumno: se escapan para evitar inyección de HTML
+        let pedidosCache = [];
+        let filtroActual = "TODOS";
+        let sonidoActivo = true;
+        let idsConocidos = new Set();
+        let primeraCarga = true;
+        let confirmandoBorrado = null;
+
+        setInterval(() => {
+            document.getElementById("reloj").textContent = new Date().toLocaleTimeString("es-MX", {
+                hour: "2-digit", minute: "2-digit", second: "2-digit"
+            });
+        }, 1000);
+
+        function tocarCampana() {
+            if (!sonidoActivo) return;
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = "sine";
+                osc.frequency.setValueAtTime(880, ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(1174.66, ctx.currentTime + 0.15);
+                gain.gain.setValueAtTime(0.3, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.5);
+            } catch (e) {}
+        }
+
+        function toggleSonido() {
+            sonidoActivo = !sonidoActivo;
+            const btn = document.getElementById("btn-sonido");
+            btn.textContent = sonidoActivo ? "🔔 Sonido: ON" : "🔕 Sonido: OFF";
+            btn.className = sonidoActivo
+                ? "btn btn-outline-warning fw-bold px-3 py-2 rounded-3"
+                : "btn btn-outline-secondary fw-bold px-3 py-2 rounded-3";
+            if (sonidoActivo) tocarCampana();
+        }
+
         function esc(texto) {
             const d = document.createElement("div");
             d.textContent = texto ?? "";
@@ -46,8 +196,23 @@
 
         function pintarIndicador(enVivo) {
             const el = document.getElementById("indicador");
-            el.className = "badge " + (enVivo ? "bg-success" : "bg-warning text-dark");
-            el.textContent = enVivo ? "🟢 En vivo" : "🟠 Reconectando… (actualizando cada 5 s)";
+            el.className = "badge fs-6 px-3 py-2 rounded-pill " + (enVivo ? "bg-success" : "bg-warning text-dark");
+            el.textContent = enVivo ? "🟢 En vivo" : "🟠 Reconectando…";
+        }
+
+        function cambiarFiltro(nuevoFiltro, boton) {
+            filtroActual = nuevoFiltro;
+            document.querySelectorAll(".btn-filtro").forEach(b => b.classList.remove("activo"));
+            boton.classList.add("activo");
+            renderizarPedidos();
+        }
+
+        function calcularMinutos(fechaStr) {
+            const diffMs = Date.now() - new Date(fechaStr).getTime();
+            const mins = Math.max(0, Math.floor(diffMs / 60000));
+            if (mins === 0) return "Recién llegado";
+            if (mins === 1) return "Hace 1 min";
+            return `Hace ${mins} min`;
         }
 
         async function cargarPedidos() {
@@ -55,58 +220,132 @@
                 const respuesta = await fetch(`${API_URL}/pedidos_activos`);
                 if (!respuesta.ok) throw new Error("HTTP " + respuesta.status);
                 const data = await respuesta.json();
+                pedidosCache = data.pedidos || [];
 
-                const contenedor = document.getElementById("contenedor-pedidos");
-
-                if (data.pedidos.length === 0) {
-                    contenedor.innerHTML = "<h4 class='text-center text-muted col-12 mt-5'>No hay pedidos pendientes 😴</h4>";
-                    return;
-                }
-
-                contenedor.innerHTML = data.pedidos.map(p => {
-                    const itemsHtml = p.items.map(item => {
-                        const nota = item.notas ? `<small class="text-info d-block">Nota: ${esc(item.notas)}</small>` : "";
-                        return `<li><b>${item.cantidad}x</b> ${esc(item.nombre)} ${nota}</li>`;
-                    }).join("");
-
-                    // Color y botón según el estado en la BD
-                    let claseColor = "estado-encola";
-                    let boton = `<button class="btn btn-warning w-100 fw-bold mt-3" onclick="cambiarEstado(this, ${p.id_pedido}, 'Preparando')">🔥 Empezar a Preparar</button>`;
-
-                    if (p.estado === "Preparando") {
-                        claseColor = "estado-preparando";
-                        boton = `<button class="btn btn-success w-100 fw-bold mt-3" onclick="cambiarEstado(this, ${p.id_pedido}, 'Listo')">✅ Marcar como Listo</button>`;
-                    } else if (p.estado === "Listo") {
-                        claseColor = "estado-listo";
-                        boton = `<button class="btn btn-secondary w-100 fw-bold mt-3" onclick="cambiarEstado(this, ${p.id_pedido}, 'Entregado')">📦 Entregar al Alumno</button>`;
+                const nuevosIds = new Set(pedidosCache.map(p => p.id_pedido));
+                if (!primeraCarga) {
+                    for (const id of nuevosIds) {
+                        if (!idsConocidos.has(id)) {
+                            tocarCampana();
+                            break;
+                        }
                     }
+                }
+                idsConocidos = nuevosIds;
+                primeraCarga = false;
 
-                    const hora = new Date(p.fecha_hora).toLocaleTimeString();
+                document.getElementById("contador-cola").textContent =
+                    `${pedidosCache.length} ${pedidosCache.length === 1 ? "orden activa" : "órdenes activas"}`;
 
-                    return `
-                        <div class="col-12 col-md-6 col-lg-4">
-                            <div class="card text-white card-pedido ${claseColor} shadow">
-                                <div class="card-body">
-                                    <div class="d-flex justify-content-between align-items-center mb-2">
-                                        <h5 class="card-title text-warning m-0">#${p.id_pedido} - ${esc(p.nombre_estudiante)}</h5>
-                                        <span class="badge bg-light text-dark">${hora}</span>
-                                    </div>
-                                    <h6 class="text-muted">Matrícula: ${esc(p.matricula)}</h6>
-                                    <hr class="border-secondary">
-                                    <ul class="fs-5 ps-3">${itemsHtml}</ul>
-                                    ${boton}
-                                </div>
-                            </div>
-                        </div>`;
-                }).join("");
+                renderizarPedidos();
             } catch (error) {
-                console.error("Error conectando con el servidor:", error);
+                console.error("Error cargando pedidos:", error);
             }
         }
 
-        // PUT al servidor; el servidor avisa por WebSocket al celular del alumno
+        function renderizarPedidos() {
+            const contenedor = document.getElementById("contenedor-pedidos");
+            const filtrados = filtroActual === "TODOS"
+                ? pedidosCache
+                : pedidosCache.filter(p => p.metodo_pago === filtroActual);
+
+            if (filtrados.length === 0) {
+                contenedor.innerHTML = `
+                    <div class="col-12 text-center text-secondary mt-5 py-5">
+                        <div style="font-size: 4rem;">☕</div>
+                        <h3 class="mt-2">Sin pedidos pendientes en esta vista</h3>
+                        <p>Las órdenes nuevas aparecerán aquí automáticamente.</p>
+                    </div>`;
+                return;
+            }
+
+            contenedor.innerHTML = filtrados.map(p => {
+                const itemsHtml = p.items.map(item => {
+                    const nota = item.notas ? `<small class="text-info d-block ms-4">📝 ${esc(item.notas)}</small>` : "";
+                    return `<li><span class="cant-pill">${item.cantidad}x</span> <strong>${esc(item.nombre)}</strong>${nota}</li>`;
+                }).join("");
+
+                let claseBorde = "estado-encola";
+                let badgeEstado = `<span class="badge bg-danger">En Cola</span>`;
+                let btnProgreso = `<button class="btn btn-warning flex-grow-1 btn-accion-grande" onclick="cambiarEstado(this, ${p.id_pedido}, 'Preparando')">🔥 Preparar</button>`;
+
+                if (p.estado === "Preparando") {
+                    claseBorde = "estado-preparando";
+                    badgeEstado = `<span class="badge bg-warning text-dark">Preparando</span>`;
+                    btnProgreso = `<button class="btn btn-info flex-grow-1 btn-accion-grande text-dark" onclick="cambiarEstado(this, ${p.id_pedido}, 'Listo')">🔔 Marcar Listo</button>`;
+                } else if (p.estado === "Listo") {
+                    claseBorde = "estado-listo";
+                    badgeEstado = `<span class="badge bg-success">¡Listo!</span>`;
+                    btnProgreso = "";
+                }
+
+                const esEfectivo = (p.metodo_pago || "Efectivo") === "Efectivo";
+                const badgePago = esEfectivo
+                    ? `<span class="badge-pago pago-efectivo">💵 Efectivo</span>`
+                    : `<span class="badge-pago pago-tarjeta">💳 Tarjeta</span>`;
+
+                const totalTxt = p.total ? `$${Number(p.total).toFixed(2)}` : "";
+                const tiempoTxt = calcularMinutos(p.fecha_hora);
+
+                const bloqueBorrar = confirmandoBorrado === p.id_pedido
+                    ? `<div class="d-flex gap-2 mt-2">
+                           <button class="btn btn-danger flex-grow-1 fw-bold py-2" onclick="eliminarPedido(this, ${p.id_pedido})">Sí, Eliminar</button>
+                           <button class="btn btn-secondary fw-bold py-2 px-3" onclick="pedirConfirmacionBorrado(null)">No</button>
+                       </div>`
+                    : "";
+
+                return `
+                    <div class="col-12 col-md-6 col-xl-4">
+                        <div class="card text-white card-pedido ${claseBorde} shadow-lg h-100">
+                            <div class="card-body d-flex flex-column justify-content-between p-4">
+                                <div>
+                                    <div class="d-flex justify-content-between align-items-start mb-3">
+                                        <div>
+                                            <div class="d-flex align-items-center gap-2">
+                                                <span class="orden-num">#${p.id_pedido}</span>
+                                                ${badgeEstado}
+                                            </div>
+                                            <small class="text-secondary fw-semibold">⏱ ${tiempoTxt}</small>
+                                        </div>
+                                        <div class="text-end">
+                                            ${badgePago}
+                                            <div class="fs-5 fw-bold text-white mt-1">${totalTxt}</div>
+                                        </div>
+                                    </div>
+
+                                    <div class="bg-dark bg-opacity-50 rounded-3 px-3 py-2 border border-secondary border-opacity-25">
+                                        <div class="fs-5 fw-bold text-truncate">🎓 ${esc(p.nombre_estudiante)}</div>
+                                        <small class="text-secondary">Matrícula: ${esc(p.matricula)}</small>
+                                    </div>
+
+                                    <ul class="lista-items">${itemsHtml}</ul>
+                                </div>
+
+                                <div class="mt-2">
+                                    <div class="d-flex gap-2">
+                                        ${btnProgreso}
+                                        <button class="btn btn-success flex-grow-1 btn-accion-grande" onclick="cambiarEstado(this, ${p.id_pedido}, 'Entregado')">
+                                            ✅ Finalizar
+                                        </button>
+                                        <button class="btn btn-danger btn-accion-grande px-3" title="Eliminar pedido" onclick="pedirConfirmacionBorrado(${p.id_pedido})">
+                                            🗑️
+                                        </button>
+                                    </div>
+                                    ${bloqueBorrar}
+                                </div>
+                            </div>
+                        </div>
+                    </div>`;
+            }).join("");
+        }
+
+        function pedirConfirmacionBorrado(id) {
+            confirmandoBorrado = id;
+            renderizarPedidos();
+        }
+
         async function cambiarEstado(boton, id_pedido, nuevoEstado) {
-            boton.disabled = true; // evita doble clic
+            boton.disabled = true;
             try {
                 const res = await fetch(`${API_URL}/pedido/${id_pedido}/estado`, {
                     method: "PUT",
@@ -115,15 +354,29 @@
                 });
                 if (!res.ok) {
                     const err = await res.json().catch(() => ({}));
-                    alert("No se pudo actualizar: " + (typeof err.detail === "string" ? err.detail : res.status));
+                    console.error("Error estado:", err);
                 }
             } catch (error) {
-                alert("Error de red al actualizar el estado");
+                console.error("Error de red:", error);
             }
             cargarPedidos();
         }
 
-        // --- Tiempo real: el servidor avisa cuando hay algo nuevo ---
+        async function eliminarPedido(boton, id_pedido) {
+            boton.disabled = true;
+            try {
+                const res = await fetch(`${API_URL}/pedido/${id_pedido}`, {
+                    method: "DELETE"
+                });
+                if (res.ok) {
+                    confirmandoBorrado = null;
+                }
+            } catch (error) {
+                console.error("Error eliminando:", error);
+            }
+            cargarPedidos();
+        }
+
         let ws = null;
         let reintento = 0;
 
@@ -142,10 +395,13 @@
             ws.onerror = () => ws.close();
         }
 
-        // Respaldo: si el WebSocket está caído, consulta cada 5 segundos
         setInterval(() => {
-            if (!ws || ws.readyState !== WebSocket.OPEN) cargarPedidos();
-        }, 5000);
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                cargarPedidos();
+            } else {
+                renderizarPedidos();
+            }
+        }, 15000);
 
         cargarPedidos();
         conectarWS();

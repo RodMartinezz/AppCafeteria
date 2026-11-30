@@ -1,56 +1,87 @@
+import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Animated, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Animated,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 
 import { useActiveOrder } from '@/context/active-order';
 import { EstadoPedido } from '@/hooks/use-order-status';
 
-// El nombre del estado en la BD y lo que ve el alumno no tienen por qué coincidir
+const USE_NATIVE = Platform.OS !== 'web';
+
+const PALETA = {
+  primario: '#0F294A',
+  primarioClaro: '#1E467A',
+  acento: '#F59E0B',
+  exito: '#10B981',
+  fondo: '#F4F6F9',
+  tarjeta: '#FFFFFF',
+  texto: '#1E293B',
+  textoSecundario: '#64748B',
+  borde: '#E2E8F0',
+};
+
 const ORDEN: EstadoPedido[] = ['En Cola', 'Preparando', 'Listo', 'Entregado'];
 
-const INFO: Record<EstadoPedido, { emoji: string; titulo: string; detalle: string; color: string }> = {
+const INFO: Record<
+  EstadoPedido,
+  {
+    icono: keyof typeof Ionicons.glyphMap;
+    titulo: string;
+    detalle: string;
+    color: string;
+  }
+> = {
   'En Cola': {
-    emoji: '🕐',
-    titulo: 'Pedido recibido',
-    detalle: 'La cocina ya lo tiene. En cuanto lo tomen verás el cambio aquí.',
-    color: '#FF9500',
+    icono: 'time',
+    titulo: 'Orden recibida en cocina',
+    detalle: 'Tu pedido está formado. En cuanto el chef lo tome verás el cambio aquí.',
+    color: '#F59E0B',
   },
   Preparando: {
-    emoji: '👨‍🍳',
-    titulo: 'En preparación',
-    detalle: 'Tu pedido se está preparando. ¡Ya falta poco!',
-    color: '#007AFF',
+    icono: 'flame',
+    titulo: 'Preparando tus alimentos',
+    detalle: 'Estamos cocinando tu orden al momento. ¡Ya falta muy poco!',
+    color: '#2563EB',
   },
   Listo: {
-    emoji: '✅',
+    icono: 'checkmark-circle',
     titulo: '¡Listo para recoger!',
-    detalle: 'Pasa a la barra y muestra tu número de orden.',
-    color: '#34C759',
+    detalle: 'Pasa a la barra de Cafetería UMG y muestra tu número de orden.',
+    color: '#10B981',
   },
   Entregado: {
-    emoji: '🎉',
+    icono: 'ribbon',
     titulo: 'Pedido entregado',
-    detalle: '¡Buen provecho!',
-    color: '#8E8E93',
+    detalle: 'Gracias por pedir en Cafetería UMG. ¡Buen provecho!',
+    color: '#64748B',
   },
 };
 
-const PASOS: { estado: EstadoPedido; nombre: string }[] = [
-  { estado: 'En Cola', nombre: 'Pendiente' },
-  { estado: 'Preparando', nombre: 'En preparación' },
-  { estado: 'Listo', nombre: 'Listo para recoger' },
+const PASOS: { estado: EstadoPedido; nombre: string; sub: string }[] = [
+  { estado: 'En Cola', nombre: 'Recibido en cola', sub: 'Confirmado por el sistema' },
+  { estado: 'Preparando', nombre: 'En preparación', sub: 'Cocina trabajando en tu orden' },
+  { estado: 'Listo', nombre: 'Listo en barra', sub: 'Disponible para entrega' },
 ];
 
-/** Círculo que late suavemente: marca el paso en el que va el pedido */
 function PuntoActivo({ color }: { color: string }) {
   const [escala] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
     const animacion = Animated.loop(
       Animated.sequence([
-        Animated.timing(escala, { toValue: 1.2, duration: 700, useNativeDriver: true }),
-        Animated.timing(escala, { toValue: 1, duration: 700, useNativeDriver: true }),
-      ]),
+        Animated.timing(escala, { toValue: 1.22, duration: 700, useNativeDriver: USE_NATIVE }),
+        Animated.timing(escala, { toValue: 1, duration: 700, useNativeDriver: USE_NATIVE }),
+      ])
     );
     animacion.start();
     return () => animacion.stop();
@@ -67,7 +98,8 @@ function Pasos({ estado }: { estado: EstadoPedido }) {
   const indiceActual = ORDEN.indexOf(estado);
 
   return (
-    <View style={styles.pasos}>
+    <View style={styles.pasosCard}>
+      <Text style={styles.seccionTitulo}>Progreso de tu orden</Text>
       {PASOS.map((paso, i) => {
         const hecho = i < indiceActual || estado === 'Entregado';
         const actual = i === indiceActual && estado !== 'Entregado';
@@ -79,22 +111,26 @@ function Pasos({ estado }: { estado: EstadoPedido }) {
               {actual ? (
                 <PuntoActivo color={color} />
               ) : (
-                <View style={[styles.punto, { backgroundColor: hecho ? '#34C759' : '#E5E5EA' }]}>
-                  {hecho && <Text style={styles.palomita}>✓</Text>}
+                <View style={[styles.punto, { backgroundColor: hecho ? PALETA.exito : '#E2E8F0' }]}>
+                  {hecho && <Ionicons name="checkmark" size={15} color="#FFF" />}
                 </View>
               )}
               {i < PASOS.length - 1 && (
-                <View style={[styles.linea, { backgroundColor: hecho ? '#34C759' : '#E5E5EA' }]} />
+                <View style={[styles.linea, { backgroundColor: hecho ? PALETA.exito : '#E2E8F0' }]} />
               )}
             </View>
-            <Text
-              style={[
-                styles.pasoTexto,
-                actual && { color, fontWeight: '700' },
-                hecho && { color: '#1C1C1E' },
-              ]}>
-              {paso.nombre}
-            </Text>
+            <View style={styles.pasoTextos}>
+              <Text
+                style={[
+                  styles.pasoTexto,
+                  actual && { color, fontWeight: '800' },
+                  hecho && { color: PALETA.texto, fontWeight: '700' },
+                ]}
+              >
+                {paso.nombre}
+              </Text>
+              <Text style={styles.pasoSubtexto}>{paso.sub}</Text>
+            </View>
           </View>
         );
       })}
@@ -106,11 +142,32 @@ export function OrderTracker() {
   const router = useRouter();
   const { pedido, idPedido, conectado, listo, terminarSeguimiento } = useActiveOrder();
 
+  const estadoAnteriorRef = useRef<EstadoPedido | null>(null);
+  const cardScale = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    if (!pedido) return;
+    if (estadoAnteriorRef.current && estadoAnteriorRef.current !== pedido.estado) {
+      if (Platform.OS !== 'web') {
+        Haptics.notificationAsync(
+          pedido.estado === 'Listo'
+            ? Haptics.NotificationFeedbackType.Success
+            : Haptics.NotificationFeedbackType.Warning
+        );
+      }
+      Animated.sequence([
+        Animated.timing(cardScale, { toValue: 1.03, duration: 120, useNativeDriver: USE_NATIVE }),
+        Animated.spring(cardScale, { toValue: 1, friction: 5, useNativeDriver: USE_NATIVE }),
+      ]).start();
+    }
+    estadoAnteriorRef.current = pedido.estado;
+  }, [pedido, cardScale]);
+
   if (!listo || (idPedido != null && !pedido)) {
     return (
       <View style={styles.centro}>
-        <ActivityIndicator size="large" color="#007AFF" />
-        <Text style={styles.centroTexto}>Consultando tu pedido…</Text>
+        <ActivityIndicator size="large" color={PALETA.primario} />
+        <Text style={styles.centroTexto}>Sincronizando con cocina…</Text>
       </View>
     );
   }
@@ -118,12 +175,23 @@ export function OrderTracker() {
   if (!pedido) {
     return (
       <View style={styles.centro}>
-        <Text style={styles.emojiGrande}>🍽️</Text>
-        <Text style={styles.centroTitulo}>No tienes pedidos en curso</Text>
-        <Text style={styles.centroTexto}>Cuando hagas un pedido, aquí verás cómo avanza en tiempo real.</Text>
-        <TouchableOpacity style={styles.boton} onPress={() => router.navigate('/')}>
-          <Text style={styles.botonTexto}>Ver el menú</Text>
-        </TouchableOpacity>
+        <View style={styles.emptyCard}>
+          <View style={styles.emptyIconCircle}>
+            <Ionicons name="receipt-outline" size={44} color={PALETA.primario} />
+          </View>
+          <Text style={styles.centroTitulo}>Aún no tienes pedidos activos</Text>
+          <Text style={styles.centroTexto}>
+            Explora el menú del día, arma tu orden y sigue su preparación en tiempo real desde aquí.
+          </Text>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            style={styles.botonPrimario}
+            onPress={() => router.navigate('/')}
+          >
+            <Ionicons name="restaurant" size={18} color="#FFF" />
+            <Text style={styles.botonTexto}>Ir al Menú</Text>
+          </TouchableOpacity>
+        </View>
       </View>
     );
   }
@@ -132,111 +200,436 @@ export function OrderTracker() {
   const entregado = pedido.estado === 'Entregado';
 
   return (
-    <ScrollView contentContainerStyle={styles.contenido}>
-      {/* Número de orden: es lo que se muestra en barra para recoger */}
-      <View style={styles.encabezado}>
-        <Text style={styles.encabezadoEtiqueta}>NÚMERO DE ORDEN</Text>
-        <Text style={styles.numeroOrden}>#{pedido.id_pedido}</Text>
-        <Text style={styles.encabezadoNombre}>{pedido.nombre_estudiante}</Text>
-      </View>
+    <ScrollView contentContainerStyle={styles.contenido} showsVerticalScrollIndicator={false}>
+      <View style={styles.maxContainer}>
+        <View style={styles.ticketHeader}>
+          <View style={styles.ticketTopRow}>
+            <View>
+              <Text style={styles.ticketEtiqueta}>TICKET DE ENTREGA</Text>
+              <Text style={styles.numeroOrden}>#{pedido.id_pedido}</Text>
+            </View>
+            <View style={styles.badgePagoTicket}>
+              <Ionicons
+                name={pedido.metodo_pago === 'Tarjeta' ? 'card-outline' : 'cash-outline'}
+                size={15}
+                color={PALETA.acento}
+              />
+              <Text style={styles.badgePagoTxt}>{pedido.metodo_pago ?? 'En caja'}</Text>
+            </View>
+          </View>
 
-      {/* Estado actual, bien grande */}
-      <View style={[styles.estadoCaja, { backgroundColor: info.color + '1A', borderColor: info.color }]}>
-        <Text style={styles.estadoEmoji}>{info.emoji}</Text>
-        <Text style={[styles.estadoTitulo, { color: info.color }]}>{info.titulo}</Text>
-        <Text style={styles.estadoDetalle}>{info.detalle}</Text>
-        {pedido.estado === 'En Cola' && (
-          <Text style={styles.cola}>
-            {pedido.pedidos_antes === 0
-              ? '🙌 Eres el siguiente'
-              : `⏳ ${pedido.pedidos_antes} pedido${pedido.pedidos_antes === 1 ? '' : 's'} en espera antes que el tuyo`}
-          </Text>
-        )}
-      </View>
+          <View style={styles.ticketDivider} />
 
-      <Pasos estado={pedido.estado} />
+          <View style={styles.ticketAlumnoRow}>
+            <Ionicons name="person-circle-outline" size={18} color="#CBD5E1" />
+            <Text style={styles.encabezadoNombre}>{pedido.nombre_estudiante}</Text>
+          </View>
+        </View>
 
-      {/* Resumen */}
-      <View style={styles.resumen}>
-        <Text style={styles.resumenTitulo}>Tu pedido</Text>
-        {pedido.items.map((item, i) => (
-          <View key={i} style={styles.resumenFila}>
-            <Text style={styles.resumenItem}>
-              {item.cantidad}× {item.nombre}
+        <Animated.View
+          style={[
+            styles.estadoCaja,
+            {
+              backgroundColor: PALETA.tarjeta,
+              borderColor: info.color,
+              transform: [{ scale: cardScale }],
+            },
+          ]}
+        >
+          <View style={[styles.estadoIconCircle, { backgroundColor: info.color + '18' }]}>
+            <Ionicons name={info.icono} size={36} color={info.color} />
+          </View>
+          <Text style={[styles.estadoTitulo, { color: info.color }]}>{info.titulo}</Text>
+          <Text style={styles.estadoDetalle}>{info.detalle}</Text>
+
+          {pedido.estado === 'En Cola' && (
+            <View style={styles.colaPill}>
+              <Ionicons
+                name={pedido.pedidos_antes === 0 ? 'sparkles' : 'hourglass-outline'}
+                size={15}
+                color={PALETA.primario}
+              />
+              <Text style={styles.colaTxt}>
+                {pedido.pedidos_antes === 0
+                  ? '¡Eres el siguiente en turno!'
+                  : `${pedido.pedidos_antes} ${pedido.pedidos_antes === 1 ? 'orden antes' : 'órdenes antes'} que la tuya`}
+              </Text>
+            </View>
+          )}
+        </Animated.View>
+
+        <Pasos estado={pedido.estado} />
+
+        <View style={styles.resumen}>
+          <View style={styles.resumenHeader}>
+            <Ionicons name="bag-check-outline" size={19} color={PALETA.primario} />
+            <Text style={styles.seccionTitulo}>Detalle de tu consumo</Text>
+          </View>
+
+          {pedido.items.map((item, i) => (
+            <View key={i} style={styles.resumenFila}>
+              <View style={styles.cantBadge}>
+                <Text style={styles.cantBadgeTxt}>{item.cantidad}x</Text>
+              </View>
+              <Text style={styles.resumenItem}>{item.nombre}</Text>
+            </View>
+          ))}
+
+          <View style={styles.resumenTotal}>
+            <Text style={styles.resumenTotalLabel}>Total a pagar</Text>
+            <Text style={styles.resumenTotalMonto}>${Number(pedido.total).toFixed(2)} MXN</Text>
+          </View>
+        </View>
+
+        {!entregado && (
+          <View style={styles.conexionBox}>
+            <View
+              style={[
+                styles.conexionDot,
+                { backgroundColor: conectado ? PALETA.exito : PALETA.acento },
+              ]}
+            />
+            <Text style={styles.conexionTxt}>
+              {conectado ? 'Conectado en tiempo real con cocina' : 'Reconectando con servidor…'}
             </Text>
           </View>
-        ))}
-        <View style={styles.resumenTotal}>
-          <Text style={styles.resumenTotalTexto}>
-            Total ({pedido.metodo_pago ?? 'pago en caja'})
-          </Text>
-          <Text style={styles.resumenTotalTexto}>${Number(pedido.total).toFixed(2)}</Text>
-        </View>
+        )}
+
+        {entregado && (
+          <TouchableOpacity
+            activeOpacity={0.85}
+            style={styles.botonExito}
+            onPress={async () => {
+              await terminarSeguimiento();
+              router.navigate('/');
+            }}
+          >
+            <Ionicons name="add-circle-outline" size={20} color="#FFF" />
+            <Text style={styles.botonTexto}>Hacer otro pedido</Text>
+          </TouchableOpacity>
+        )}
       </View>
-
-      {!entregado && (
-        <Text style={[styles.conexion, { color: conectado ? '#248A3D' : '#C77700' }]}>
-          {conectado ? '🟢 En vivo' : '🟠 Reconectando… (revisando cada 4 s)'}
-        </Text>
-      )}
-
-      {entregado && (
-        <TouchableOpacity
-          style={styles.boton}
-          onPress={async () => {
-            await terminarSeguimiento();
-            router.navigate('/');
-          }}>
-          <Text style={styles.botonTexto}>Hacer otro pedido</Text>
-        </TouchableOpacity>
-      )}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  contenido: { padding: 20, paddingBottom: 40 },
-  centro: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 30 },
-  centroTitulo: { fontSize: 20, fontWeight: '700', marginTop: 10, textAlign: 'center' },
-  centroTexto: { color: '#666', textAlign: 'center', marginTop: 8, marginBottom: 20 },
-  emojiGrande: { fontSize: 56 },
-
-  encabezado: { alignItems: 'center', marginBottom: 16 },
-  encabezadoEtiqueta: { fontSize: 12, letterSpacing: 1.5, color: '#8E8E93', fontWeight: '600' },
-  numeroOrden: { fontSize: 56, fontWeight: '800', color: '#1C1C1E' },
-  encabezadoNombre: { color: '#666', fontSize: 15 },
-
-  estadoCaja: { borderWidth: 2, borderRadius: 18, padding: 20, alignItems: 'center', marginBottom: 20 },
-  estadoEmoji: { fontSize: 44 },
-  estadoTitulo: { fontSize: 24, fontWeight: '800', marginTop: 6, textAlign: 'center' },
-  estadoDetalle: { color: '#444', textAlign: 'center', marginTop: 6, fontSize: 15 },
-  cola: { marginTop: 12, fontWeight: '600', color: '#1C1C1E' },
-
-  pasos: { backgroundColor: '#fff', borderRadius: 14, padding: 18, marginBottom: 20, elevation: 2 },
-  pasoFila: { flexDirection: 'row', alignItems: 'flex-start', minHeight: 56 },
-  pasoColumnaIcono: { width: 36, alignItems: 'center' },
-  punto: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  puntoInterno: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#fff' },
-  palomita: { color: '#fff', fontWeight: '800', fontSize: 14 },
-  linea: { width: 3, flex: 1, marginVertical: 2, borderRadius: 2 },
-  pasoTexto: { marginLeft: 10, marginTop: 3, fontSize: 16, color: '#8E8E93' },
-
-  resumen: { backgroundColor: '#fff', borderRadius: 14, padding: 18, elevation: 2 },
-  resumenTitulo: { fontWeight: '700', fontSize: 16, marginBottom: 8 },
-  resumenFila: { paddingVertical: 3 },
-  resumenItem: { fontSize: 15, color: '#333' },
+  contenido: {
+    paddingHorizontal: 18,
+    paddingTop: 8,
+    paddingBottom: 36,
+    alignItems: 'center',
+  },
+  maxContainer: {
+    width: '100%',
+    maxWidth: 520,
+  },
+  centro: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  emptyCard: {
+    backgroundColor: PALETA.tarjeta,
+    borderRadius: 22,
+    padding: 28,
+    alignItems: 'center',
+    width: '100%',
+    maxWidth: 420,
+    borderWidth: 1,
+    borderColor: PALETA.borde,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    elevation: 3,
+  },
+  emptyIconCircle: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    backgroundColor: '#EFF6FF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  centroTitulo: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: PALETA.primario,
+    textAlign: 'center',
+  },
+  centroTexto: {
+    color: PALETA.textoSecundario,
+    textAlign: 'center',
+    marginTop: 8,
+    marginBottom: 22,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  ticketHeader: {
+    backgroundColor: PALETA.primario,
+    borderRadius: 20,
+    padding: 20,
+    marginBottom: 14,
+    shadowColor: PALETA.primario,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.22,
+    shadowRadius: 10,
+    elevation: 5,
+  },
+  ticketTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  ticketEtiqueta: {
+    fontSize: 11,
+    letterSpacing: 1.5,
+    color: '#CBD5E1',
+    fontWeight: '700',
+  },
+  numeroOrden: {
+    fontSize: 44,
+    fontWeight: '900',
+    color: PALETA.acento,
+    lineHeight: 48,
+    marginTop: 2,
+  },
+  badgePagoTicket: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(245, 158, 11, 0.35)',
+  },
+  badgePagoTxt: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  ticketDivider: {
+    height: 1,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    marginVertical: 12,
+  },
+  ticketAlumnoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  encabezadoNombre: {
+    color: '#F8FAFC',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  estadoCaja: {
+    borderWidth: 2,
+    borderRadius: 18,
+    padding: 20,
+    alignItems: 'center',
+    marginBottom: 14,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  estadoIconCircle: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  estadoTitulo: {
+    fontSize: 21,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  estadoDetalle: {
+    color: PALETA.textoSecundario,
+    textAlign: 'center',
+    marginTop: 6,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  colaPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 14,
+    backgroundColor: '#EFF6FF',
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+  },
+  colaTxt: {
+    fontWeight: '700',
+    color: PALETA.primario,
+    fontSize: 13,
+  },
+  pasosCard: {
+    backgroundColor: PALETA.tarjeta,
+    borderRadius: 18,
+    padding: 18,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: PALETA.borde,
+  },
+  seccionTitulo: {
+    fontWeight: '800',
+    fontSize: 15,
+    color: PALETA.primario,
+    marginBottom: 12,
+  },
+  pasoFila: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    minHeight: 56,
+  },
+  pasoColumnaIcono: {
+    width: 34,
+    alignItems: 'center',
+  },
+  punto: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  puntoInterno: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#fff',
+  },
+  linea: {
+    width: 3,
+    flex: 1,
+    marginVertical: 3,
+    borderRadius: 2,
+  },
+  pasoTextos: {
+    marginLeft: 12,
+    flex: 1,
+  },
+  pasoTexto: {
+    fontSize: 15,
+    color: '#94A3B8',
+    fontWeight: '600',
+  },
+  pasoSubtexto: {
+    fontSize: 12,
+    color: PALETA.textoSecundario,
+    marginTop: 2,
+  },
+  resumen: {
+    backgroundColor: PALETA.tarjeta,
+    borderRadius: 18,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: PALETA.borde,
+  },
+  resumenHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 4,
+  },
+  resumenFila: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 6,
+    gap: 10,
+  },
+  cantBadge: {
+    backgroundColor: '#EFF6FF',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 7,
+  },
+  cantBadgeTxt: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: PALETA.primario,
+  },
+  resumenItem: {
+    fontSize: 15,
+    color: PALETA.texto,
+    fontWeight: '500',
+  },
   resumenTotal: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
     borderTopWidth: 1,
-    borderTopColor: '#eee',
-    marginTop: 10,
-    paddingTop: 10,
+    borderTopColor: PALETA.borde,
+    marginTop: 12,
+    paddingTop: 12,
   },
-  resumenTotalTexto: { fontWeight: '700', fontSize: 15 },
-
-  conexion: { textAlign: 'center', marginTop: 16, fontSize: 13, fontWeight: '600' },
-
-  boton: { backgroundColor: '#34C759', paddingVertical: 16, paddingHorizontal: 28, borderRadius: 14, alignItems: 'center', marginTop: 20 },
-  botonTexto: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  resumenTotalLabel: {
+    fontWeight: '700',
+    fontSize: 15,
+    color: PALETA.textoSecundario,
+  },
+  resumenTotalMonto: {
+    fontWeight: '800',
+    fontSize: 18,
+    color: PALETA.primario,
+  },
+  conexionBox: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 16,
+  },
+  conexionDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  conexionTxt: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: PALETA.textoSecundario,
+  },
+  botonPrimario: {
+    backgroundColor: PALETA.primario,
+    paddingVertical: 14,
+    paddingHorizontal: 26,
+    borderRadius: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  botonExito: {
+    backgroundColor: PALETA.exito,
+    paddingVertical: 16,
+    paddingHorizontal: 28,
+    borderRadius: 16,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 18,
+    shadowColor: PALETA.exito,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  botonTexto: {
+    color: '#fff',
+    fontWeight: '800',
+    fontSize: 16,
+  },
 });
