@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -69,9 +69,9 @@ function TarjetaProductoAnimada({
   onAgregar: (p: Producto) => void;
   onQuitar: (id: number) => void;
 }) {
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideAnim = useRef(new Animated.Value(18)).current;
-  const scaleAnim = useRef(new Animated.Value(1)).current;
+  const [fadeAnim] = useState(() => new Animated.Value(0));
+  const [slideAnim] = useState(() => new Animated.Value(18));
+  const [scaleAnim] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
     Animated.parallel([
@@ -133,6 +133,8 @@ function TarjetaProductoAnimada({
 
       {cantidad === 0 ? (
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={`Agregar ${item.nombre}`}
           activeOpacity={0.75}
           onPress={() => {
             animarPulso();
@@ -171,7 +173,7 @@ function TarjetaProductoAnimada({
 }
 
 function SkeletonMenu() {
-  const pulseAnim = useRef(new Animated.Value(0.45)).current;
+  const [pulseAnim] = useState(() => new Animated.Value(0.45));
 
   useEffect(() => {
     const loop = Animated.loop(
@@ -225,12 +227,12 @@ export default function App() {
   const [metodoPago, setMetodoPago] = useState('Efectivo');
   const [enviando, setEnviando] = useState(false);
 
-  const menuOpacity = useRef(new Animated.Value(0)).current;
-  const menuSlideY = useRef(new Animated.Value(28)).current;
+  const [menuOpacity] = useState(() => new Animated.Value(0));
+  const [menuSlideY] = useState(() => new Animated.Value(28));
 
-  const orderBtnScale = useRef(new Animated.Value(1)).current;
-  const bannerPulse = useRef(new Animated.Value(1)).current;
-  const tabSlideAnim = useRef(new Animated.Value(0)).current;
+  const [orderBtnScale] = useState(() => new Animated.Value(1));
+  const [bannerPulse] = useState(() => new Animated.Value(1));
+  const [tabSlideAnim] = useState(() => new Animated.Value(0));
   const [segmentWidth, setSegmentWidth] = useState(0);
 
   const cargarDatos = async () => {
@@ -248,6 +250,7 @@ export default function App() {
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     cargarDatos();
     Animated.parallel([
       Animated.timing(menuOpacity, {
@@ -412,7 +415,7 @@ export default function App() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="dark-content" backgroundColor={PALETA.fondo} />
+      <StatusBar barStyle="dark-content" />
 
       <Animated.View
         style={{
@@ -451,6 +454,8 @@ export default function App() {
             </View>
           </View>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Cerrar sesión"
             onPress={() => {
               if (Platform.OS !== 'web') Haptics.selectionAsync();
               cerrarSesion();
@@ -573,6 +578,8 @@ export default function App() {
 
         <Animated.View style={{ transform: [{ scale: orderBtnScale }] }}>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Revisar y pedir"
             activeOpacity={0.85}
             onPress={abrirModalPago}
             style={[styles.btnOrder, carrito.length === 0 && styles.btnOrderDisabled]}
@@ -604,6 +611,9 @@ export default function App() {
             </Text>
 
             <TouchableOpacity
+              accessibilityRole="radio"
+              accessibilityLabel="Pago en efectivo"
+              accessibilityState={{ checked: metodoPago === 'Efectivo' }}
               activeOpacity={0.8}
               style={[styles.opcionPago, metodoPago === 'Efectivo' && styles.opcionSeleccionada]}
               onPress={() => setMetodoPago('Efectivo')}
@@ -627,6 +637,9 @@ export default function App() {
             </TouchableOpacity>
 
             <TouchableOpacity
+              accessibilityRole="radio"
+              accessibilityLabel="Pago con tarjeta"
+              accessibilityState={{ checked: metodoPago === 'Tarjeta' }}
               activeOpacity={0.8}
               style={[styles.opcionPago, metodoPago === 'Tarjeta' && styles.opcionSeleccionada]}
               onPress={() => setMetodoPago('Tarjeta')}
@@ -651,6 +664,8 @@ export default function App() {
 
             <View style={styles.modalBotones}>
               <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Volver"
                 style={styles.btnCancelar}
                 onPress={() => setModalVisible(false)}
                 disabled={enviando}
@@ -659,6 +674,8 @@ export default function App() {
               </TouchableOpacity>
 
               <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Enviar orden"
                 style={styles.btnAceptar}
                 onPress={procesarPedido}
                 disabled={enviando}

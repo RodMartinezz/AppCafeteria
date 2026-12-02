@@ -143,7 +143,7 @@ export function OrderTracker() {
   const { pedido, idPedido, conectado, listo, terminarSeguimiento } = useActiveOrder();
 
   const estadoAnteriorRef = useRef<EstadoPedido | null>(null);
-  const cardScale = useRef(new Animated.Value(1)).current;
+  const [cardScale] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
     if (!pedido) return;
@@ -196,7 +196,7 @@ export function OrderTracker() {
     );
   }
 
-  const info = INFO[pedido.estado];
+  const info = INFO[pedido.estado] ?? INFO['En Cola'];
   const entregado = pedido.estado === 'Entregado';
 
   return (

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Animated,
   Image,
@@ -36,9 +36,9 @@ export function LoginScreen() {
   const [matricula, setMatricula] = useState('');
   const [errorAcceso, setErrorAcceso] = useState<string | null>(null);
 
-  const shakeAnim = useRef(new Animated.Value(0)).current;
-  const fadeOutAnim = useRef(new Animated.Value(1)).current;
-  const slideUpAnim = useRef(new Animated.Value(0)).current;
+  const [shakeAnim] = useState(() => new Animated.Value(0));
+  const [fadeOutAnim] = useState(() => new Animated.Value(1));
+  const [slideUpAnim] = useState(() => new Animated.Value(0));
 
   const manejarCambioMatricula = (texto: string) => {
     const soloNumeros = texto.replace(/[^0-9]/g, '').slice(0, 6);
@@ -96,7 +96,7 @@ export function LoginScreen() {
 
   return (
     <SafeAreaView style={styles.loginSafe}>
-      <StatusBar barStyle="light-content" backgroundColor={PALETA.primario} />
+      <StatusBar barStyle="light-content" />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1 }}
@@ -144,6 +144,7 @@ export function LoginScreen() {
                     if (errorAcceso) setErrorAcceso(null);
                   }}
                   autoCapitalize="words"
+                  accessibilityLabel="Nombre completo"
                 />
                 {nombre.trim().length >= 3 && (
                   <Ionicons name="checkmark-circle" size={20} color={PALETA.exito} />
@@ -176,6 +177,7 @@ export function LoginScreen() {
                   maxLength={6}
                   value={matricula}
                   onChangeText={manejarCambioMatricula}
+                  accessibilityLabel="Matrícula"
                 />
                 {matriculaValida && (
                   <Ionicons name="checkmark-circle" size={20} color={PALETA.exito} />
@@ -191,6 +193,8 @@ export function LoginScreen() {
 
               <TouchableOpacity
                 activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel="Ingresar a Cafetería"
                 onPress={manejarIngreso}
                 style={[
                   styles.btnIngresar,

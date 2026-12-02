@@ -38,3 +38,21 @@ CREATE TABLE Detalle_Pedidos (
 ALTER TABLE Pedidos 
 ADD COLUMN matricula VARCHAR(20) AFTER nombre_estudiante,
 ADD COLUMN metodo_pago VARCHAR(50) AFTER total;
+
+-- 4. Índice para consultar el historial de pedidos por alumno
+CREATE INDEX idx_pedidos_matricula ON Pedidos (matricula, fecha_hora);
+
+-- 5. Tabla de estudiantes (la matrícula identifica al alumno)
+CREATE TABLE Estudiantes (
+    id_estudiante INT AUTO_INCREMENT PRIMARY KEY,
+    matricula VARCHAR(20) NOT NULL,
+    nombre VARCHAR(100) NOT NULL,
+    creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY matricula (matricula)
+);
+
+ALTER TABLE Pedidos
+ADD COLUMN id_estudiante INT NULL AFTER matricula,
+ADD CONSTRAINT fk_pedidos_estudiante
+    FOREIGN KEY (id_estudiante) REFERENCES Estudiantes(id_estudiante),
+ADD INDEX idx_pedidos_estudiante (id_estudiante);

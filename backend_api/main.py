@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Set
 
 import mysql.connector
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
@@ -252,12 +252,31 @@ async def crear_orden(orden: NuevaOrden):
                     raise HTTPException(status_code=400, detail=f"Producto {it.id_producto} inválido")
                 total += precios[it.id_producto] * it.cantidad
 
+            nombre = orden.nombre_estudiante.strip()
+            matricula = orden.matricula.strip()
+
+            # Alta/actualización del alumno: la matrícula es su identidad
             cursor.execute(
                 """
-                INSERT INTO Pedidos (nombre_estudiante, matricula, metodo_pago, total, estado)
-                VALUES (%s, %s, %s, %s, 'En Cola')
+                INSERT INTO Estudiantes (matricula, nombre)
+                VALUES (%s, %s)
+                ON DUPLICATE KEY UPDATE nombre = VALUES(nombre)
                 """,
-                (orden.nombre_estudiante.strip(), orden.matricula.strip(), orden.metodo_pago, total),
+                (matricula, nombre),
+            )
+            cursor.execute(
+                "SELECT id_estudiante FROM Estudiantes WHERE matricula = %s",
+                (matricula,),
+            )
+            id_estudiante = cursor.fetchone()["id_estudiante"]
+
+            cursor.execute(
+                """
+                INSERT INTO Pedidos
+                    (nombre_estudiante, matricula, id_estudiante, metodo_pago, total, estado)
+                VALUES (%s, %s, %s, %s, %s, 'En Cola')
+                """,
+                (nombre, matricula, id_estudiante, orden.metodo_pago, total),
             )
             id_pedido = cursor.lastrowid
 
@@ -294,6 +313,47 @@ async def obtener_pedido(id_pedido: int):
     if not pedido:
         raise HTTPException(status_code=404, detail="Pedido no encontrado")
     return {"pedido": pedido}
+
+
+@app.get("/estudiante/{matricula}/pedidos")
+async def obtener_historial_estudiante(
+    matricula: str,
+    limite: int = Query(20, ge=1, le=100),
+):
+    """Pedidos anteriores de un alumno, del más reciente al más viejo."""
+    matricula = matricula.strip()
+    if not matricula:
+        raise HTTPException(status_code=400, detail="Matrícula inválida")
+
+    def _query():
+        with db() as (_, cursor):
+            cursor.execute(
+                """
+                SELECT id_pedido, nombre_estudiante, matricula, estado,
+                       fecha_hora, total, metodo_pago
+                FROM Pedidos
+                WHERE matricula = %s
+                ORDER BY fecha_hora DESC, id_pedido DESC
+                LIMIT %s
+                """,
+                (matricula, limite),
+            )
+            pedidos = cursor.fetchall()
+            items = _items_de_pedidos(cursor, [p["id_pedido"] for p in pedidos])
+            for p in pedidos:
+                p["items"] = items[p["id_pedido"]]
+                p["fecha_hora"] = str(p["fecha_hora"])
+                p["total"] = float(p["total"])
+                for it in p["items"]:
+                    it["precio"] = float(it["precio"])
+            return pedidos
+
+    try:
+        pedidos = await run_in_threadpool(_query)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error leyendo historial: {e}")
+
+    return {"matricula": matricula, "pedidos": pedidos}
 
 
 @app.put("/pedido/{id_pedido}/estado")

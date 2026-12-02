@@ -11,9 +11,11 @@ import React, {
 } from 'react';
 import { Alert, Platform, Vibration } from 'react-native';
 
+import { useStudentAuth } from '@/context/student-auth';
 import { EstadoPedido, Pedido, useOrderStatus } from '@/hooks/use-order-status';
 
-const STORAGE_KEY = 'pedido_activo_id';
+const CLAVE_PEDIDO_ACTIVO = 'pedido_activo_id';
+const clavePedido = (matricula: string) => `${CLAVE_PEDIDO_ACTIVO}:${matricula}`;
 
 interface ActiveOrderContextValue {
   /** Último estado conocido del pedido que se está siguiendo (null si no hay) */
@@ -44,31 +46,62 @@ function avisarCambio(nuevo: EstadoPedido, idPedido: number) {
 }
 
 export function ActiveOrderProvider({ children }: { children: React.ReactNode }) {
-  const [idPedido, setIdPedido] = useState<number | null>(null);
-  const [listo, setListo] = useState(false);
+  const { estudiante, cargando: cargandoSesion } = useStudentAuth();
+  const matricula = estudiante?.matricula ?? null;
 
-  // Recupera el pedido en curso si el alumno cerró y volvió a abrir la app
+  // Pedido activo por matrícula: al cambiar de alumno no se hereda el pedido del anterior
+  const [idsPorMatricula, setIdsPorMatricula] = useState<Record<string, number>>({});
+  const [listo, setListo] = useState(false);
+  const idPedido = matricula ? idsPorMatricula[matricula] ?? null : null;
+
+  // Recupera el pedido en curso del alumno actual al abrir la app o cambiar de sesión
   useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY)
+    if (cargandoSesion) return;
+    if (!matricula) {
+      setListo(true);
+      return;
+    }
+
+    let activo = true;
+    setListo(false);
+    AsyncStorage.getItem(clavePedido(matricula))
       .then((guardado) => {
+        if (!activo) return;
         const id = guardado ? Number(guardado) : NaN;
-        if (Number.isInteger(id) && id > 0) setIdPedido(id);
+        if (Number.isInteger(id) && id > 0) {
+          setIdsPorMatricula((previo) => ({ ...previo, [matricula]: id }));
+        }
       })
       .catch(() => {})
-      .finally(() => setListo(true));
-  }, []);
+      .finally(() => {
+        if (activo) setListo(true);
+      });
+
+    return () => {
+      activo = false;
+    };
+  }, [matricula, cargandoSesion]);
 
   const { pedido, conectado, noExiste } = useOrderStatus(idPedido);
 
-  const iniciarSeguimiento = useCallback(async (id: number) => {
-    setIdPedido(id);
-    await AsyncStorage.setItem(STORAGE_KEY, String(id)).catch(() => {});
-  }, []);
+  const iniciarSeguimiento = useCallback(
+    async (id: number) => {
+      if (!matricula) return;
+      setIdsPorMatricula((previo) => ({ ...previo, [matricula]: id }));
+      await AsyncStorage.setItem(clavePedido(matricula), String(id)).catch(() => {});
+    },
+    [matricula],
+  );
 
   const terminarSeguimiento = useCallback(async () => {
-    setIdPedido(null);
-    await AsyncStorage.removeItem(STORAGE_KEY).catch(() => {});
-  }, []);
+    if (!matricula) return;
+    setIdsPorMatricula((previo) => {
+      const copia = { ...previo };
+      delete copia[matricula];
+      return copia;
+    });
+    await AsyncStorage.removeItem(clavePedido(matricula)).catch(() => {});
+  }, [matricula]);
 
   // Pedido guardado que ya no existe en el servidor (p. ej. se reinició la BD)
   useEffect(() => {

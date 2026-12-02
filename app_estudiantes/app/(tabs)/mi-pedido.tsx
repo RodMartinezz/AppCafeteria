@@ -7,7 +7,7 @@ import { OrderTracker } from '@/components/order-tracker';
 export default function MiPedidoScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <StatusBar barStyle="dark-content" backgroundColor="#F4F6F9" />
+      <StatusBar barStyle="dark-content" />
 
       <View style={styles.headerContainer}>
         <View>
